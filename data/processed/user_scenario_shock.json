@@ -1,0 +1,17 @@
+{
+    "user_comment": "Fai scenari negativi con peggioramento dei flussi di cassa operativi",
+    "predicted_class": "Scenario_Negativo",
+    "probabilities": {
+        "Scenario_Negativo": 0.7927,
+        "Scenario_Neutro": 0.0654,
+        "Scenario_Positivo": 0.1419
+    },
+    "sentiment_intensity_score": -0.6508,
+    "endogenous_adjustments": {
+        "liquidity_ratios_multiplier": 0.8178,
+        "ocf_ratio_shift": -0.0651,
+        "fcf_cftd_ratio_shift": -0.0521,
+        "nwcr_ratio_shift": -0.039,
+        "debt_ratio_shift": 0.0521
+    }
+}
