@@ -1,17 +1,25 @@
 {
     "user_comment": "Fai scenari negativi con peggioramento dei flussi di cassa operativi",
     "predicted_class": "Scenario_Negativo",
+    "negation_guardrail_applied": false,
     "probabilities": {
-        "Scenario_Negativo": 0.8246,
-        "Scenario_Neutro": 0.0753,
-        "Scenario_Positivo": 0.1001
+        "Scenario_Negativo": 0.7427,
+        "Scenario_Neutro": 0.1105,
+        "Scenario_Positivo": 0.1468
     },
-    "sentiment_intensity_score": -0.7245,
+    "sentiment_intensity_score": -0.596,
     "endogenous_adjustments": {
-        "liquidity_ratios_multiplier": 0.7971,
-        "ocf_ratio_shift": -0.0725,
-        "fcf_cftd_ratio_shift": -0.058,
-        "nwcr_ratio_shift": -0.0435,
-        "debt_ratio_shift": 0.058
+        "liquidity_ratios_multiplier": 0.8331,
+        "ocf_ratio_shift": -0.0596,
+        "fcf_cftd_ratio_shift": -0.0477,
+        "nwcr_ratio_shift": -0.0358,
+        "debt_ratio_shift": 0.0477
+    },
+    "metadata": {
+        "timestamp": "2026-12-20T14:19:26.178048+00:00",
+        "random_seed": 42,
+        "model_version": "2.0.0-tfidf-compact-negation",
+        "model_hash": "d4f87b93f223caaab4a0843428c209837dd6e12defbdd1066965faa4c0d44205",
+        "tfidf_vocab_size": 141
     }
 }
