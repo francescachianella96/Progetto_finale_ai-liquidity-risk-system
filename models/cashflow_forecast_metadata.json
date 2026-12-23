@@ -1,0 +1,366 @@
+{
+    "model_name": "Ridge (30 feat)",
+    "training_date_utc": "2026-12-20T14:41:55.784897+00:00",
+    "random_state": 42,
+    "training_data_file": "../data/processed/Dataset_dual_training_4000.csv",
+    "training_data_sha256": "da12e5d2758f3bb47467fc2026a372d230ec44096a8b435c4ee015eee9a319f9",
+    "model_file": "../models/cashflow_forecast_best_model.joblib",
+    "model_sha256": "c09c9124517bb029e53af917d5291b1be738817b5f598fde60d65e849eb6ac94",
+    "target_column": "Target_OCF_ratio_NextQ",
+    "alert_column": "Liquidity_Alert",
+    "excluded_columns": [
+        "Date",
+        "Target_OCF_ratio_NextQ",
+        "Liquidity_Alert"
+    ],
+    "feature_list": [
+        "current_ratio",
+        "quick_ratio",
+        "cash_ratio",
+        "NWCR_ratio",
+        "OCF_ratio",
+        "FCFTD_ratio",
+        "CFTD_ratio",
+        "Debt_to_liabilities_ratio",
+        "Net_debt_to_OCF_ratio",
+        "cash_ratio_Lag_1",
+        "OCF_ratio_Lag_1",
+        "FCFTD_ratio_Lag_1",
+        "OCF_ratio_Delta_QoQ",
+        "Euribor_3M",
+        "Bank_Credit_Spread_IT",
+        "Spread_BTP_Bund_bps",
+        "BLS_Credit_Tightening",
+        "HICP_Inflation_IT",
+        "TTF_Gas_Mean",
+        "FTSEMIB_Ret_QoQ",
+        "Industrials_Ret_QoQ",
+        "VIX_Max",
+        "Euribor_3M_Delta_QoQ",
+        "Spread_BTP_Bund_Delta_QoQ",
+        "TTF_Gas_Shock_QoQ",
+        "HICP_Inflation_Lag_1",
+        "BLS_Tightening_Lag_1",
+        "Debt_Cost_Pressure",
+        "Rollover_Crunch_Exposure",
+        "Energy_Inflation_Strain"
+    ],
+    "all_observable_features": [
+        "current_ratio",
+        "quick_ratio",
+        "cash_ratio",
+        "NWCR_ratio",
+        "OCF_ratio",
+        "FCFTD_ratio",
+        "CFTD_ratio",
+        "Debt_to_liabilities_ratio",
+        "Net_debt_to_OCF_ratio",
+        "cash_ratio_Lag_1",
+        "OCF_ratio_Lag_1",
+        "FCFTD_ratio_Lag_1",
+        "OCF_ratio_Delta_QoQ",
+        "Euribor_3M",
+        "Bank_Credit_Spread_IT",
+        "Spread_BTP_Bund_bps",
+        "BLS_Credit_Tightening",
+        "HICP_Inflation_IT",
+        "TTF_Gas_Mean",
+        "FTSEMIB_Ret_QoQ",
+        "Industrials_Ret_QoQ",
+        "VIX_Max",
+        "Euribor_3M_Delta_QoQ",
+        "Spread_BTP_Bund_Delta_QoQ",
+        "TTF_Gas_Shock_QoQ",
+        "HICP_Inflation_Lag_1",
+        "BLS_Tightening_Lag_1",
+        "Debt_Cost_Pressure",
+        "Rollover_Crunch_Exposure",
+        "Energy_Inflation_Strain"
+    ],
+    "feature_groups": {
+        "endogenous": [
+            "current_ratio",
+            "quick_ratio",
+            "cash_ratio",
+            "NWCR_ratio",
+            "OCF_ratio",
+            "FCFTD_ratio",
+            "CFTD_ratio",
+            "Debt_to_liabilities_ratio",
+            "Net_debt_to_OCF_ratio",
+            "cash_ratio_Lag_1",
+            "OCF_ratio_Lag_1",
+            "FCFTD_ratio_Lag_1",
+            "OCF_ratio_Delta_QoQ"
+        ],
+        "exogenous": [
+            "Euribor_3M",
+            "Bank_Credit_Spread_IT",
+            "Spread_BTP_Bund_bps",
+            "BLS_Credit_Tightening",
+            "HICP_Inflation_IT",
+            "TTF_Gas_Mean",
+            "FTSEMIB_Ret_QoQ",
+            "Industrials_Ret_QoQ",
+            "VIX_Max",
+            "Euribor_3M_Delta_QoQ",
+            "Spread_BTP_Bund_Delta_QoQ",
+            "TTF_Gas_Shock_QoQ",
+            "HICP_Inflation_Lag_1",
+            "BLS_Tightening_Lag_1"
+        ],
+        "cross_domain": [
+            "Debt_Cost_Pressure",
+            "Rollover_Crunch_Exposure",
+            "Energy_Inflation_Strain"
+        ]
+    },
+    "hyperparameters": {
+        "xgb_best_params": {
+            "max_depth": 3,
+            "learning_rate": 0.05,
+            "min_child_weight": 10,
+            "subsample": 0.85,
+            "colsample_bytree": 0.85,
+            "reg_lambda": 5.0
+        },
+        "xgb_median_n_estimators": 138,
+        "hgb_best_params": {
+            "max_depth": 3,
+            "learning_rate": 0.03,
+            "min_samples_leaf": 25,
+            "l2_regularization": 8.0
+        }
+    },
+    "validation_results": [
+        {
+            "Modello": "AR(2) Baseline",
+            "GKF_MAE": 0.10641,
+            "GKF_RMSE": 0.14032,
+            "GKF_R2": 0.48195,
+            "Chrono_MAE": 0.09807,
+            "Chrono_RMSE": 0.12164,
+            "Chrono_R2": 0.44852,
+            "Rand_MAE": 0.10247,
+            "Rand_RMSE": 0.13751,
+            "Rand_R2": 0.50313,
+            "Gap_Rand_vs_GKF_R2": 0.02118,
+            "Lift_GKF_vs_AR2": 0.0,
+            "Lift_Chrono_vs_AR2": 0.0
+        },
+        {
+            "Modello": "OLS (30 feat)",
+            "GKF_MAE": 0.08912,
+            "GKF_RMSE": 0.11404,
+            "GKF_R2": 0.65786,
+            "Chrono_MAE": 0.08724,
+            "Chrono_RMSE": 0.11216,
+            "Chrono_R2": 0.5311,
+            "Rand_MAE": 0.08722,
+            "Rand_RMSE": 0.11217,
+            "Rand_R2": 0.66939,
+            "Gap_Rand_vs_GKF_R2": 0.01153,
+            "Lift_GKF_vs_AR2": 0.17591,
+            "Lift_Chrono_vs_AR2": 0.08258
+        },
+        {
+            "Modello": "Ridge (30 feat)",
+            "GKF_MAE": 0.08811,
+            "GKF_RMSE": 0.11285,
+            "GKF_R2": 0.66495,
+            "Chrono_MAE": 0.08019,
+            "Chrono_RMSE": 0.10288,
+            "Chrono_R2": 0.60548,
+            "Rand_MAE": 0.08705,
+            "Rand_RMSE": 0.11203,
+            "Rand_R2": 0.67019,
+            "Gap_Rand_vs_GKF_R2": 0.00524,
+            "Lift_GKF_vs_AR2": 0.183,
+            "Lift_Chrono_vs_AR2": 0.15697
+        },
+        {
+            "Modello": "XGBoost (Solo Endogene)",
+            "GKF_MAE": 0.1047,
+            "GKF_RMSE": 0.13597,
+            "GKF_R2": 0.51358,
+            "Chrono_MAE": 0.10521,
+            "Chrono_RMSE": 0.13222,
+            "Chrono_R2": 0.34842,
+            "Rand_MAE": 0.09993,
+            "Rand_RMSE": 0.1305,
+            "Rand_R2": 0.55248,
+            "Gap_Rand_vs_GKF_R2": 0.0389,
+            "Lift_GKF_vs_AR2": 0.03163,
+            "Lift_Chrono_vs_AR2": -0.1001
+        },
+        {
+            "Modello": "HistGBR (30 feat, LGBM-eq)",
+            "GKF_MAE": 0.09035,
+            "GKF_RMSE": 0.11697,
+            "GKF_R2": 0.64002,
+            "Chrono_MAE": 0.08457,
+            "Chrono_RMSE": 0.1082,
+            "Chrono_R2": 0.56367,
+            "Rand_MAE": 0.08874,
+            "Rand_RMSE": 0.11471,
+            "Rand_R2": 0.65424,
+            "Gap_Rand_vs_GKF_R2": 0.01422,
+            "Lift_GKF_vs_AR2": 0.15807,
+            "Lift_Chrono_vs_AR2": 0.11515
+        },
+        {
+            "Modello": "XGBoost (Duale, 30 feat)",
+            "GKF_MAE": 0.08975,
+            "GKF_RMSE": 0.115,
+            "GKF_R2": 0.65207,
+            "Chrono_MAE": 0.08401,
+            "Chrono_RMSE": 0.10625,
+            "Chrono_R2": 0.57923,
+            "Rand_MAE": 0.0867,
+            "Rand_RMSE": 0.11089,
+            "Rand_R2": 0.6769,
+            "Gap_Rand_vs_GKF_R2": 0.02483,
+            "Lift_GKF_vs_AR2": 0.17012,
+            "Lift_Chrono_vs_AR2": 0.13071
+        }
+    ],
+    "derived_early_warning_oof_gkf": {
+        "roc_auc": 0.83987,
+        "f1": 0.76413,
+        "precision": 0.75984,
+        "recall": 0.76848
+    },
+    "early_warning_rule": "Target_OCF_ratio_NextQ < 0.020 OR ((Target_OCF_ratio_NextQ - OCF_ratio < -0.055) AND quick_ratio < 0.45)",
+    "shap_group_share_pct": {
+        "Cross-Domain": 17.200000762939453,
+        "Endogena": 69.31999969482422,
+        "Esogena": 13.479999542236328
+    },
+    "top_10_shap_features": [
+        {
+            "Feature": "OCF_ratio",
+            "Gruppo": "Endogena",
+            "Mean_Abs_SHAP": 0.07197599858045578,
+            "Gain_Importance": 2.477893
+        },
+        {
+            "Feature": "Rollover_Crunch_Exposure",
+            "Gruppo": "Cross-Domain",
+            "Mean_Abs_SHAP": 0.021220000460743904,
+            "Gain_Importance": 1.285566
+        },
+        {
+            "Feature": "quick_ratio",
+            "Gruppo": "Endogena",
+            "Mean_Abs_SHAP": 0.016783999279141426,
+            "Gain_Importance": 1.340158
+        },
+        {
+            "Feature": "Debt_to_liabilities_ratio",
+            "Gruppo": "Endogena",
+            "Mean_Abs_SHAP": 0.016774000599980354,
+            "Gain_Importance": 0.661175
+        },
+        {
+            "Feature": "Energy_Inflation_Strain",
+            "Gruppo": "Cross-Domain",
+            "Mean_Abs_SHAP": 0.010854000225663185,
+            "Gain_Importance": 0.884375
+        },
+        {
+            "Feature": "CFTD_ratio",
+            "Gruppo": "Endogena",
+            "Mean_Abs_SHAP": 0.01065600011497736,
+            "Gain_Importance": 2.790153
+        },
+        {
+            "Feature": "OCF_ratio_Lag_1",
+            "Gruppo": "Endogena",
+            "Mean_Abs_SHAP": 0.007460999768227339,
+            "Gain_Importance": 0.216954
+        },
+        {
+            "Feature": "HICP_Inflation_Lag_1",
+            "Gruppo": "Esogena",
+            "Mean_Abs_SHAP": 0.006080999970436096,
+            "Gain_Importance": 0.650027
+        },
+        {
+            "Feature": "TTF_Gas_Mean",
+            "Gruppo": "Esogena",
+            "Mean_Abs_SHAP": 0.0037499999161809683,
+            "Gain_Importance": 0.375701
+        },
+        {
+            "Feature": "Net_debt_to_OCF_ratio",
+            "Gruppo": "Endogena",
+            "Mean_Abs_SHAP": 0.0036100000143051147,
+            "Gain_Importance": 0.45494
+        }
+    ],
+    "what_if_summary": {
+        "user_comment": "Fai scenari negativi con peggioramento dei flussi di cassa operativi",
+        "predicted_class": "Scenario_Negativo",
+        "sentiment_intensity_score": -0.596,
+        "pred_base_mean": 0.04045,
+        "pred_user_mean": -0.02224,
+        "delta_mean": -0.06269,
+        "delta_median": -0.05958,
+        "alert_rate_base_pct": 45.6,
+        "alert_rate_user_pct": 65.3,
+        "by_regime": [
+            {
+                "Regime": "Normale",
+                "n": 2227,
+                "Pred_Base_Mean": 0.0767,
+                "Pred_User_Mean": 0.0188,
+                "Delta_Mean": -0.058,
+                "Alert_Base_Pct": 34.2613,
+                "Alert_User_Pct": 56.4436
+            },
+            {
+                "Regime": "Stress Macro",
+                "n": 1773,
+                "Pred_Base_Mean": -0.0051,
+                "Pred_User_Mean": -0.0737,
+                "Delta_Mean": -0.0686,
+                "Alert_Base_Pct": 59.8421,
+                "Alert_User_Pct": 76.4241
+            }
+        ],
+        "by_ocf_neg_category": [
+            {
+                "OCF_Neg_Category": "OCF<=0 pre e post",
+                "n": 546,
+                "Pred_Base_Mean": -0.1412,
+                "Pred_User_Mean": -0.2049,
+                "Delta_Mean": -0.0638,
+                "Alert_Base_Pct": 95.2381,
+                "Alert_User_Pct": 99.8168
+            },
+            {
+                "OCF_Neg_Category": "Passata a OCF<=0",
+                "n": 723,
+                "Pred_Base_Mean": -0.0247,
+                "Pred_User_Mean": -0.0841,
+                "Delta_Mean": -0.0594,
+                "Alert_Base_Pct": 66.6667,
+                "Alert_User_Pct": 92.9461
+            },
+            {
+                "OCF_Neg_Category": "Sempre OCF>0",
+                "n": 2731,
+                "Pred_Base_Mean": 0.094,
+                "Pred_User_Mean": 0.0306,
+                "Delta_Mean": -0.0634,
+                "Alert_Base_Pct": 30.0989,
+                "Alert_User_Pct": 51.0802
+            }
+        ]
+    },
+    "environment_notes": {
+        "lightgbm": "Non installato nel venv corrente; sostituito da HistGradientBoostingRegressor (scikit-learn).",
+        "shap": "Non installato nel venv corrente; usato TreeSHAP nativo esatto di XGBoost (pred_contribs=True).",
+        "prophet": "Escluso perché modello univariato non nativamente adatto a panel sintetico/controfattuale multi-azienda."
+    }
+}

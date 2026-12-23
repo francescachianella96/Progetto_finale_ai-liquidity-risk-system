@@ -1,0 +1,199 @@
+{
+    "system_name": "Dual Early Warning System (Fase 4)",
+    "created_utc": "2026-12-20T14:49:01.053349+00:00",
+    "random_state": 42,
+    "validation_reference": {
+        "scheme": "GroupKFold(5) su Date (22 trimestri distinti)",
+        "primary_model": "Ridge (30 feat)",
+        "auxiliary_shap_model": "XGBoost Duale (30 feature)",
+        "gkf_r2": 0.66495,
+        "gkf_rmse_oof": 0.11285,
+        "note_real_companies": "Eventuali esempi su aziende reali FTSE-MIB nella dashboard Fase 5 sono inferenza di scenario, non backtest storico multi-annuale."
+    },
+    "weights": {
+        "w_endo": 0.65,
+        "w_exo": 0.35,
+        "w_sent_historical_default": 0.0,
+        "w_sent_demo_overlay": 0.15,
+        "endo_subweights": {
+            "ridge_prob_below_002": 0.45,
+            "accounting_stress": 0.25,
+            "xgb_crunch": 0.15,
+            "isolation_forest_anomaly": 0.15
+        },
+        "exo_subweights": {
+            "BLS_Credit_Tightening": 0.16,
+            "Spread_BTP_Bund_bps": 0.12,
+            "Euribor_3M": 0.1,
+            "Bank_Credit_Spread_IT": 0.07,
+            "TTF_Gas_Mean": 0.15,
+            "HICP_Inflation_IT": 0.12,
+            "TTF_Gas_Shock_QoQ": 0.08,
+            "VIX_Max": 0.1,
+            "FTSEMIB_Ret_QoQ": 0.06,
+            "Industrials_Ret_QoQ": 0.04
+        }
+    },
+    "thresholds": {
+        "verde": "< 0.4",
+        "giallo": "[0.4, 0.62)",
+        "rosso": ">= 0.62",
+        "alert_ocf_threshold": 0.02,
+        "display_clip_range": [
+            -1.0,
+            1.5
+        ],
+        "ci_multipliers": {
+            "ci80": 1.2816,
+            "ci90": 1.6449
+        }
+    },
+    "anomaly_detection": {
+        "algorithm": "IsolationForest",
+        "rationale": "Preferito a One-Class SVM e Autoencoder per stabilità, velocità, bassa sensibilità agli iperparametri e interpretabilità su 4.000 righe tabulari.",
+        "contamination": 0.05,
+        "input_cols": [
+            "current_ratio",
+            "quick_ratio",
+            "cash_ratio",
+            "NWCR_ratio",
+            "OCF_ratio",
+            "FCFTD_ratio",
+            "CFTD_ratio",
+            "Debt_to_liabilities_ratio",
+            "Net_debt_to_OCF_ratio",
+            "cash_ratio_Lag_1",
+            "OCF_ratio_Lag_1",
+            "FCFTD_ratio_Lag_1",
+            "OCF_ratio_Delta_QoQ",
+            "xgb_minus_ridge_gap"
+        ],
+        "raw_score_p01": -0.186722,
+        "raw_score_p99": 0.071298
+    },
+    "finbert_sentiment_overlay": {
+        "engine": "fallback_lexicon_demo (FinBERT offline/unavailable)",
+        "is_demo_overlay": true,
+        "fallback_reason": "OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.\nCheck your internet connection or see how to run the library in offli",
+        "n_headlines": 6,
+        "mean_sentiment": -0.1667,
+        "sentiment_risk_score": 0.5833,
+        "details": [
+            {
+                "headline": "ECB signals tighter corporate credit standards amid persistent core inflation",
+                "label": "negative",
+                "confidence": 1.0,
+                "sentiment_val": -1.0
+            },
+            {
+                "headline": "European natural gas prices surge, squeezing industrial margins and working capital",
+                "label": "negative",
+                "confidence": 1.0,
+                "sentiment_val": -1.0
+            },
+            {
+                "headline": "Italian BTP-Bund spread narrows as sovereign outlook stabilizes",
+                "label": "positive",
+                "confidence": 1.0,
+                "sentiment_val": 1.0
+            },
+            {
+                "headline": "FTSE MIB industrials report resilient cash generation and order backlog growth",
+                "label": "positive",
+                "confidence": 1.0,
+                "sentiment_val": 1.0
+            },
+            {
+                "headline": "Rising borrowing costs heighten refinancing risks for leveraged mid-cap firms",
+                "label": "negative",
+                "confidence": 1.0,
+                "sentiment_val": -1.0
+            },
+            {
+                "headline": "Bank lending survey shows moderating credit tightening across euro area enterprises",
+                "label": "neutral",
+                "confidence": 0.0,
+                "sentiment_val": 0.0
+            }
+        ]
+    },
+    "semaphore_distribution": {
+        "Verde": {
+            "Baseline_n": 2199,
+            "Baseline_%": 54.97,
+            "User_n": 1351,
+            "User_%": 33.78,
+            "Delta_pp": -21.2
+        },
+        "Giallo": {
+            "Baseline_n": 1334,
+            "Baseline_%": 33.35,
+            "User_n": 1787,
+            "User_%": 44.68,
+            "Delta_pp": 11.32
+        },
+        "Rosso": {
+            "Baseline_n": 467,
+            "Baseline_%": 11.68,
+            "User_n": 862,
+            "User_%": 21.55,
+            "Delta_pp": 9.88
+        }
+    },
+    "transition_matrix_base_to_user": {
+        "Verde": {
+            "Verde": 1351,
+            "Giallo": 0,
+            "Rosso": 0
+        },
+        "Giallo": {
+            "Verde": 848,
+            "Giallo": 939,
+            "Rosso": 0
+        },
+        "Rosso": {
+            "Verde": 0,
+            "Giallo": 395,
+            "Rosso": 467
+        }
+    },
+    "alignment_metrics_user_scenario": {
+        "roc_auc_endo_vs_true_alert": 0.8437,
+        "roc_auc_combined_vs_true_alert": 0.841
+    },
+    "weight_sensitivity": [
+        {
+            "w_endo": 0.5,
+            "w_exo": 0.5,
+            "Base_Rosso_%": 9.38,
+            "User_Rosso_%": 17.05,
+            "Base_Verde_%": 48.65,
+            "User_Verde_%": 29.25
+        },
+        {
+            "w_endo": 0.65,
+            "w_exo": 0.35,
+            "Base_Rosso_%": 11.68,
+            "User_Rosso_%": 21.55,
+            "Base_Verde_%": 54.97,
+            "User_Verde_%": 33.78
+        },
+        {
+            "w_endo": 0.8,
+            "w_exo": 0.2,
+            "Base_Rosso_%": 13.08,
+            "User_Rosso_%": 25.2,
+            "Base_Verde_%": 58.73,
+            "User_Verde_%": 36.43
+        }
+    ],
+    "artifacts": {
+        "ews_baseline_csv": "../data/processed/Dataset_ews_output_4000.csv",
+        "ews_baseline_sha256": "9440f1079eaf172b75ab43b12d0452f3f37d158df713c733a40e78b5c0e905fb",
+        "ews_user_scenario_csv": "../data/processed/Dataset_ews_user_scenario_4000.csv",
+        "ews_user_scenario_sha256": "7891bb4f29378e271a89711b62bcef09c5343c5700910e42f7e06747fdd6ee5c",
+        "xgb_aux_joblib": "../models/cashflow_xgb_shap_aux.joblib",
+        "isolation_forest_joblib": "../models/ews_isolation_forest.joblib",
+        "anomaly_scaler_joblib": "../models/ews_anomaly_scaler.joblib"
+    }
+}
