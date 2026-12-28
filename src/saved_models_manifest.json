@@ -1,0 +1,199 @@
+{
+    "generated_at_utc": "2026-12-28T20:42:13.615267+00:00",
+    "random_state": 42,
+    "saved_in_src": [
+        {
+            "file": "src/gaussian_copula_simulation.joblib",
+            "source_notebook": "notebooks/02_simulation_layer.ipynb",
+            "model_name": "GaussianMultivariate Copula (positive-gap/logit)",
+            "features": [
+                "log_cash",
+                "log_gap_qc",
+                "log_gap_cq",
+                "NWCR_ratio",
+                "OCF_ratio",
+                "FCFTD_ratio",
+                "log_gap_cf",
+                "logit_debt_liab",
+                "Net_debt_to_OCF_ratio",
+                "log_cash_Lag_1",
+                "OCF_ratio_Lag_1",
+                "FCFTD_ratio_Lag_1"
+            ],
+            "n_train_rows": 61,
+            "size_bytes": 11737,
+            "sha256": "52b9b02b6c84c9944a2d6b4710a53b28117d874cf1c855ada11f89a1a3201c34",
+            "reload_check": "PASS"
+        },
+        {
+            "file": "src/ar2_baseline_model.joblib",
+            "source_notebook": "notebooks/06_predictive_model.ipynb",
+            "model_name": "AR(2) Baseline (LinearRegression)",
+            "features": [
+                "OCF_ratio",
+                "OCF_ratio_Lag_1"
+            ],
+            "n_train_rows": 4000,
+            "size_bytes": 919,
+            "sha256": "70918933b73c5f6d2b90a5da297c683e6817aed96a36838fffac58bbd8fa3374",
+            "reload_check": "PASS"
+        },
+        {
+            "file": "src/ols_30feat_model.joblib",
+            "source_notebook": "notebooks/06_predictive_model.ipynb",
+            "model_name": "OLS (30 feat, LinearRegression)",
+            "features": [
+                "current_ratio",
+                "quick_ratio",
+                "cash_ratio",
+                "NWCR_ratio",
+                "OCF_ratio",
+                "FCFTD_ratio",
+                "CFTD_ratio",
+                "Debt_to_liabilities_ratio",
+                "Net_debt_to_OCF_ratio",
+                "cash_ratio_Lag_1",
+                "OCF_ratio_Lag_1",
+                "FCFTD_ratio_Lag_1",
+                "OCF_ratio_Delta_QoQ",
+                "Euribor_3M",
+                "Bank_Credit_Spread_IT",
+                "Spread_BTP_Bund_bps",
+                "BLS_Credit_Tightening",
+                "HICP_Inflation_IT",
+                "TTF_Gas_Mean",
+                "FTSEMIB_Ret_QoQ",
+                "Industrials_Ret_QoQ",
+                "VIX_Max",
+                "Euribor_3M_Delta_QoQ",
+                "Spread_BTP_Bund_Delta_QoQ",
+                "TTF_Gas_Shock_QoQ",
+                "HICP_Inflation_Lag_1",
+                "BLS_Tightening_Lag_1",
+                "Debt_Cost_Pressure",
+                "Rollover_Crunch_Exposure",
+                "Energy_Inflation_Strain"
+            ],
+            "n_train_rows": 4000,
+            "size_bytes": 1927,
+            "sha256": "62698a9380db252c97f8f724f4cc71e0fbbc81416b223f32d86ba05b9920ee60",
+            "reload_check": "PASS"
+        },
+        {
+            "file": "src/xgb_endogenous_model.joblib",
+            "source_notebook": "notebooks/06_predictive_model.ipynb",
+            "model_name": "XGBoost (Solo Endogene, 13 feat)",
+            "features": [
+                "current_ratio",
+                "quick_ratio",
+                "cash_ratio",
+                "NWCR_ratio",
+                "OCF_ratio",
+                "FCFTD_ratio",
+                "CFTD_ratio",
+                "Debt_to_liabilities_ratio",
+                "Net_debt_to_OCF_ratio",
+                "cash_ratio_Lag_1",
+                "OCF_ratio_Lag_1",
+                "FCFTD_ratio_Lag_1",
+                "OCF_ratio_Delta_QoQ"
+            ],
+            "hyperparameters": {
+                "n_estimators": 138,
+                "max_depth": 3,
+                "learning_rate": 0.05,
+                "min_child_weight": 10,
+                "subsample": 0.85,
+                "colsample_bytree": 0.85,
+                "reg_lambda": 5.0
+            },
+            "n_train_rows": 4000,
+            "size_bytes": 165479,
+            "sha256": "e28393c65d55901523d050f3987e28876198f4b13a5dd867dfdc213d18eb5a28",
+            "reload_check": "PASS"
+        },
+        {
+            "file": "src/histgbr_30feat_model.joblib",
+            "source_notebook": "notebooks/06_predictive_model.ipynb",
+            "model_name": "HistGBR (30 feat, LGBM-eq)",
+            "features": [
+                "current_ratio",
+                "quick_ratio",
+                "cash_ratio",
+                "NWCR_ratio",
+                "OCF_ratio",
+                "FCFTD_ratio",
+                "CFTD_ratio",
+                "Debt_to_liabilities_ratio",
+                "Net_debt_to_OCF_ratio",
+                "cash_ratio_Lag_1",
+                "OCF_ratio_Lag_1",
+                "FCFTD_ratio_Lag_1",
+                "OCF_ratio_Delta_QoQ",
+                "Euribor_3M",
+                "Bank_Credit_Spread_IT",
+                "Spread_BTP_Bund_bps",
+                "BLS_Credit_Tightening",
+                "HICP_Inflation_IT",
+                "TTF_Gas_Mean",
+                "FTSEMIB_Ret_QoQ",
+                "Industrials_Ret_QoQ",
+                "VIX_Max",
+                "Euribor_3M_Delta_QoQ",
+                "Spread_BTP_Bund_Delta_QoQ",
+                "TTF_Gas_Shock_QoQ",
+                "HICP_Inflation_Lag_1",
+                "BLS_Tightening_Lag_1",
+                "Debt_Cost_Pressure",
+                "Rollover_Crunch_Exposure",
+                "Energy_Inflation_Strain"
+            ],
+            "hyperparameters": {
+                "max_iter": 600,
+                "early_stopping": true,
+                "validation_fraction": 0.15,
+                "n_iter_no_change": 30,
+                "max_depth": 3,
+                "learning_rate": 0.03,
+                "min_samples_leaf": 25,
+                "l2_regularization": 8.0
+            },
+            "n_train_rows": 4000,
+            "size_bytes": 405790,
+            "sha256": "a4f455996d2d5cb8d29a98b9b85938406e5c423ff910b472961091f86fc64ffe",
+            "reload_check": "PASS"
+        }
+    ],
+    "already_saved_in_models": [
+        {
+            "file": "models/cashflow_forecast_best_model.joblib",
+            "size_bytes": 3045,
+            "sha256": "c09c9124517bb029e53af917d5291b1be738817b5f598fde60d65e849eb6ac94"
+        },
+        {
+            "file": "models/cashflow_xgb_shap_aux.joblib",
+            "size_bytes": 165252,
+            "sha256": "37bfa47ad8e7e60fc72fdb48b3935e4797bbad4f9067f55cb11c1218796ca726"
+        },
+        {
+            "file": "models/ews_anomaly_scaler.joblib",
+            "size_bytes": 1415,
+            "sha256": "3917992520755cf11ec2ad1981dfa5823047bf9af7f3de760d4f047800fc6d85"
+        },
+        {
+            "file": "models/ews_isolation_forest.joblib",
+            "size_bytes": 1850809,
+            "sha256": "4c6f7bd397b9f28768aa2b8cc99e3cb59c24c8ab1a15aadb413a6b8ac51a0888"
+        },
+        {
+            "file": "models/user_comment_classifier.joblib",
+            "size_bytes": 11268,
+            "sha256": "d4f87b93f223caaab4a0843428c209837dd6e12defbdd1066965faa4c0d44205"
+        }
+    ],
+    "not_persisted_notes": {
+        "RobustScaler_KNNImputer_01": "Trasformazioni di preprocessing fittate su finestra espansiva (Date <= t) in notebooks/01_data_processing.ipynb cella [10]; non esiste un CSV pre-imputazione su disco.",
+        "FinBERT_ProsusAI_07": "Modello pretrained esterno Hugging Face disattivato di default (w_sent=0.00); non scaricato/salvato localmente.",
+        "LightGBM_Prophet": "Librerie non installate/non usate nel venv corrente (HistGBR usato come equivalente di LightGBM)."
+    }
+}
