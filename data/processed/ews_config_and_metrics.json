@@ -38,6 +38,19 @@
         "verde": "< 0.4",
         "giallo": "[0.4, 0.62)",
         "rosso": ">= 0.62",
+        "numeric_yellow": 0.4,
+        "numeric_red": 0.62,
+        "portfolio_semaphore_rule": {
+            "basis": "red_share_pct",
+            "verde_max_pct": 10.0,
+            "giallo_max_pct": 25.0
+        },
+        "exo_scenarios": [
+            "Favorevole",
+            "Storico medio",
+            "Stress moderato",
+            "Crisi 2022"
+        ],
         "alert_ocf_threshold": 0.02,
         "display_clip_range": [
             -1.0,

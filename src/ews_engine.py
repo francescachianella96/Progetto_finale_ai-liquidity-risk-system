@@ -5,7 +5,6 @@ Mantiene coerenza matematica esatta con i notebook 04, 05, 06 e 07.
 
 from __future__ import annotations
 
-import math
 import re
 from typing import Any
 
@@ -67,6 +66,22 @@ PRESET_SCENARIOS = {
     "Andamento negativo nei prossimi 3 mesi": "Andamento negativo con peggioramento dei flussi di cassa operativi",
     "Tensioni su incassi e tassi": "Forte stress e grave crollo degli incassi clienti e carenza di liquidità",
     "Espansione e generazione di cassa": "Forte crescita dei margini, miglioramento dei flussi operativi e riduzione del debito",
+}
+
+# Scenari macroeconomici esogeni discreti ancorati ai regimi storici reali (22 trimestri)
+EXO_SCENARIOS: dict[str, dict[str, str]] = {
+    "Favorevole": {
+        "description": "Condizioni calme (quartile storico a minor stress: spread ridotto, credito espansivo, energia moderata).",
+    },
+    "Storico medio": {
+        "description": "Serie storica reale invariata sui 22 trimestri (2021-06 → 2026-09).",
+    },
+    "Stress moderato": {
+        "description": "Contesto orientato ai 10 trimestri di stress macro (stretta creditizia BLS e spread più elevati).",
+    },
+    "Crisi 2022": {
+        "description": "Shock energetico e creditizio analogo al 2022 (gas TTF, inflazione HICP e spread sui massimi storici).",
+    },
 }
 
 
@@ -215,6 +230,42 @@ def compute_exo_macro_score(
     return np.clip(score, 0.0, 1.0)
 
 
+def apply_exo_scenario(
+    df_exo: pd.DataFrame,
+    df_exo_hist: pd.DataFrame,
+    exo_cols: list[str],
+    exo_subweights: dict[str, float],
+    scenario_key: str,
+) -> pd.DataFrame:
+    """
+    Applica uno shock macro esplicito (Alternativa 1) mantenendo tutte le 4.000 righe
+    e preservando la dispersione intra-orizzonte e i limiti storici [min, max].
+    """
+    df_mod = df_exo.copy()
+    if scenario_key == "Storico medio" or scenario_key not in EXO_SCENARIOS:
+        return df_mod
+
+    df_q = df_exo_hist.copy()
+    df_q["_exo_score"] = compute_exo_macro_score(df_exo_hist, df_exo_hist, exo_subweights)
+    df_q["_stress"] = (df_q["BLS_Credit_Tightening"] > 5.0) | (df_q["Spread_BTP_Bund_bps"] > 150.0)
+
+    if scenario_key == "Favorevole":
+        target = df_q.loc[df_q["_exo_score"] <= df_q["_exo_score"].quantile(0.25), exo_cols].mean()
+    elif scenario_key == "Stress moderato":
+        target = df_q.loc[df_q["_stress"], exo_cols].mean()
+    elif scenario_key == "Crisi 2022":
+        target = df_q.loc[df_q["Date"].dt.year == 2022, exo_cols].mean()
+    else:
+        return df_mod
+
+    delta = target - df_q[exo_cols].mean()
+    for col in exo_cols:
+        lo = float(df_exo_hist[col].min())
+        hi = float(df_exo_hist[col].max())
+        df_mod[col] = (df_mod[col] + float(delta[col])).clip(lo, hi)
+    return df_mod
+
+
 def assign_traffic_light(scores: np.ndarray, t_yellow: float, t_red: float) -> np.ndarray:
     return np.select([scores < t_yellow, scores < t_red], ["Verde", "Giallo"], default="Rosso")
 
@@ -237,7 +288,12 @@ def score_dual_ews(
     t_red: float = 0.62,
     compute_shap_matrix: bool = False,
 ) -> tuple[pd.DataFrame, np.ndarray | None]:
-    """Esegue l'inferenza completa Dual EWS coerente con 07_dual_ews.ipynb."""
+    """Esegue l'inferenza completa Dual EWS coerente con 07_dual_ews.ipynb.
+
+    Nota: quando `w_sent > 0`, l'alert esogeno applica l'overlay statico FinBERT demo
+    presente in `ews_cfg["finbert_sentiment_overlay"]`; `sentiment_score_val` alimenta
+    il flag `extreme_shock_clipped_flag` (`|score| > 1.0`).
+    """
     df = df_dual.copy()
     feat_cols = model_meta["feature_list"]
     rmse_oof = float(ews_cfg["validation_reference"]["gkf_rmse_oof"])

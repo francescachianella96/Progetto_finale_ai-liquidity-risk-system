@@ -19,8 +19,10 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src.ews_engine import (
+    EXO_SCENARIOS,
     PRESET_SCENARIOS,
     add_cross_domain_features,
+    apply_exo_scenario,
     apply_user_shock_to_endogenous,
     score_dual_ews,
     translate_comment_to_shock,
@@ -162,8 +164,12 @@ feat_cols = model_meta["feature_list"]
 W_ENDO = float(ews_cfg["weights"]["w_endo"])
 W_EXO = round(1.0 - W_ENDO, 2)
 W_SENT = float(ews_cfg["weights"]["w_sent_historical_default"])
-T_YELLOW = 0.40
-T_RED = 0.62
+T_YELLOW = float(ews_cfg["thresholds"].get("numeric_yellow", 0.40))
+T_RED = float(ews_cfg["thresholds"].get("numeric_red", 0.62))
+_port_rule = ews_cfg["thresholds"].get("portfolio_semaphore_rule", {})
+# Regola semaforo di portafoglio (Alternativa B): basata sulla quota % di osservazioni in Rosso (score >= T_RED)
+RED_SHARE_YELLOW = float(_port_rule.get("verde_max_pct", 10.0))
+RED_SHARE_RED = float(_port_rule.get("giallo_max_pct", 25.0))
 RMSE_OOF = float(ews_cfg["validation_reference"]["gkf_rmse_oof"])
 GKF_R2 = float(ews_cfg["validation_reference"]["gkf_r2"])
 ALERT_OCF_THR = float(ews_cfg["thresholds"]["alert_ocf_threshold"])
@@ -182,6 +188,7 @@ def _init_defaults() -> dict[str, Any]:
         "sub_step_3": "3.1 Andamento e bande",
         "sub_step_4": "4.1 Cruscotto semafori",
         "user_comment": "",
+        "exo_scenario": "Storico medio",
     }
 
 
@@ -198,6 +205,12 @@ def sync_comment() -> None:
     st.session_state["user_comment"] = st.session_state.get("w_user_comment", "")
 
 
+def sync_exo_scenario() -> None:
+    picked = st.session_state.get("w_exo_scenario")
+    if picked in EXO_SCENARIOS:
+        st.session_state["exo_scenario"] = picked
+
+
 def reset_to_neutral() -> None:
     st.session_state["user_comment"] = ""
     st.session_state["w_user_comment"] = ""
@@ -207,13 +220,17 @@ def reset_all() -> None:
     for k, v in _init_defaults().items():
         st.session_state[k] = v
     st.session_state["w_user_comment"] = ""
+    st.session_state["w_exo_scenario"] = "Storico medio"
 
 
 # ---------------------------------------------------------------------------
-# Calcolo live scenario (default = baseline neutra)
+# Calcolo live scenario (default = baseline neutra + storico medio)
 # ---------------------------------------------------------------------------
 raw_comment = str(st.session_state["user_comment"]).strip()
 is_neutral_input = not raw_comment
+exo_scenario = str(st.session_state["exo_scenario"])
+if exo_scenario not in EXO_SCENARIOS:
+    exo_scenario = "Storico medio"
 active_shock = translate_comment_to_shock(
     NEUTRAL_TEXT if is_neutral_input else raw_comment,
     models["nlp_clf"],
@@ -221,21 +238,16 @@ active_shock = translate_comment_to_shock(
 score_val = float(active_shock["sentiment_intensity_score"])
 pred_cls = str(active_shock["predicted_class"])
 guardrail_used = bool(active_shock.get("negation_guardrail_applied", False))
+EXO_SUBW = ews_cfg["weights"]["exo_subweights"]
 
 
-@st.cache_data(show_spinner=False)
-def run_full_scoring(shock_json_str: str) -> tuple[pd.DataFrame, pd.DataFrame, np.ndarray | None]:
-    shock_dict = json.loads(shock_json_str)
-    s_val = float(shock_dict["sentiment_intensity_score"])
-
+@st.cache_data(show_spinner=False, max_entries=1)
+def compute_baseline_scored() -> pd.DataFrame:
+    """Calcola e memorizza una sola volta la baseline neutra su tutto il portafoglio."""
     df_endo_b = data["endo_base"]
-    df_exo_part = data["dual_user_exo"][["Date"] + exo_cols]
-
-    df_dual_b = add_cross_domain_features(df_endo_b, df_exo_part, exo_cols)
+    df_exo_part_b = data["dual_user_exo"][["Date"] + exo_cols]
+    df_dual_b = add_cross_domain_features(df_endo_b, df_exo_part_b, exo_cols)
     df_dual_b.loc[df_dual_b["OCF_ratio"] <= 0, "Net_debt_to_OCF_ratio"] = 25.0
-    df_endo_u = apply_user_shock_to_endogenous(df_endo_b, shock_dict)
-    df_dual_u = add_cross_domain_features(df_endo_u, df_exo_part, exo_cols)
-
     df_sb, _ = score_dual_ews(
         df_dual_b,
         ridge_model=models["ridge"],
@@ -250,7 +262,20 @@ def run_full_scoring(shock_json_str: str) -> tuple[pd.DataFrame, pd.DataFrame, n
         t_yellow=T_YELLOW, t_red=T_RED,
         compute_shap_matrix=False,
     )
-    df_su, shap_u = score_dual_ews(
+    return df_sb
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def run_user_scoring(shock_json_str: str, exo_scenario_key: str) -> tuple[pd.DataFrame, np.ndarray | None]:
+    """Calcola solo lo scenario what-if utente (endogeno + contesto macro) con cache limitata."""
+    shock_dict = json.loads(shock_json_str)
+    s_val = float(shock_dict["sentiment_intensity_score"])
+    df_endo_u = apply_user_shock_to_endogenous(data["endo_base"], shock_dict)
+    df_exo_part_u = apply_exo_scenario(
+        data["dual_user_exo"][["Date"] + exo_cols], data["exo_hist"], exo_cols, EXO_SUBW, exo_scenario_key
+    )
+    df_dual_u = add_cross_domain_features(df_endo_u, df_exo_part_u, exo_cols)
+    return score_dual_ews(
         df_dual_u,
         ridge_model=models["ridge"],
         xgb_model=models["xgb_aux"],
@@ -264,10 +289,10 @@ def run_full_scoring(shock_json_str: str) -> tuple[pd.DataFrame, pd.DataFrame, n
         t_yellow=T_YELLOW, t_red=T_RED,
         compute_shap_matrix=True,
     )
-    return df_sb, df_su, shap_u
 
 
-df_base, df_user, shap_mat = run_full_scoring(json.dumps(active_shock, sort_keys=True))
+df_base = compute_baseline_scored()
+df_user, shap_mat = run_user_scoring(json.dumps(active_shock, sort_keys=True), exo_scenario)
 
 
 # ---------------------------------------------------------------------------
@@ -294,7 +319,10 @@ with st.sidebar:
         st.markdown("**Portafoglio:** `4.000` profili")
         st.markdown(f"**Orizzonte:** `{ALL_DATES[0][:7]}` → `{ALL_DATES[-1][:7]}`")
         st.markdown("**Regimi:** tutti (`22` trimestri)")
-        st.markdown("**Scenario:**")
+        exo_badge_col = {"Favorevole": "green", "Storico medio": "blue", "Stress moderato": "orange", "Crisi 2022": "red"}.get(exo_scenario, "gray")
+        st.markdown("**Macro (esogeno):**")
+        st.badge(exo_scenario, color=exo_badge_col)
+        st.markdown("**Scenario aziendale:**")
         b_col = {"Scenario_Negativo": "red", "Scenario_Neutro": "blue", "Scenario_Positivo": "green"}.get(pred_cls, "gray")
         st.badge(f"{pred_cls.replace('Scenario_', '')} ({score_val:+.2f})", color=b_col)
 
@@ -327,8 +355,124 @@ def card_header_with_info(heading: str, info_title: str, info_body: str, *, icon
         info_popover(info_title, info_body)
 
 
+def _sem_state(value: float) -> str:
+    return "Verde" if value < T_YELLOW else ("Giallo" if value < T_RED else "Rosso")
+
+
+def _portfolio_sem_state(red_share_pct: float) -> str:
+    """Semaforo di portafoglio sulla quota % di osservazioni in fascia Rosso (soglie individuali 0.40 / 0.62 invariate)."""
+    return "Verde" if red_share_pct < RED_SHARE_YELLOW else ("Giallo" if red_share_pct < RED_SHARE_RED else "Rosso")
+
+
+SEM_UI = {
+    "Verde": {
+        "badge_color": "green",
+        "icon": ":material/check_circle:",
+        "headline": "Basso rischio di liquidità",
+    },
+    "Giallo": {
+        "badge_color": "orange",
+        "icon": ":material/warning:",
+        "headline": "Area di attenzione",
+    },
+    "Rosso": {
+        "badge_color": "red",
+        "icon": ":material/error:",
+        "headline": "Tensione critica di liquidità",
+    },
+}
+
+
+def build_traffic_light_html(active_sem: str) -> str:
+    """Semaforo verticale (Rosso / Giallo / Verde) in HTML puro con div circolari (non filtrato da DOMPurify)."""
+    specs = [
+        ("Rosso", "#ef4444", "0 0 14px 4px rgba(239,68,68,0.65), inset 0 -3px 6px rgba(127,29,29,0.55)", "#4c1d1d"),
+        ("Giallo", "#facc15", "0 0 14px 4px rgba(250,204,21,0.68), inset 0 -3px 6px rgba(113,63,18,0.45)", "#4a3b14"),
+        ("Verde", "#22c55e", "0 0 14px 4px rgba(34,197,94,0.65), inset 0 -3px 6px rgba(20,83,45,0.55)", "#173d26"),
+    ]
+    lamps_html = []
+    for name, bright, glow, dim in specs:
+        if name == active_sem:
+            lamp_style = (
+                f"width:34px;height:34px;border-radius:50%;"
+                f"background:radial-gradient(circle at 35% 32%, #ffffff 0%, {bright} 38%, {bright} 100%);"
+                f"box-shadow:{glow};border:2px solid #ffffff;"
+            )
+        else:
+            lamp_style = (
+                f"width:34px;height:34px;border-radius:50%;"
+                f"background:{dim};border:1.5px solid #334155;opacity:0.65;"
+            )
+        lamps_html.append(f'<div title="{name}" style="{lamp_style}"></div>')
+
+    return (
+        f'<div role="img" aria-label="Semaforo attivo: {active_sem}" '
+        f'style="display:flex;align-items:center;justify-content:center;padding:2px 0;">'
+        f'<div style="width:62px;padding:12px 10px;border-radius:20px;'
+        f'background:linear-gradient(180deg, #1e293b 0%, #0f172a 100%);'
+        f'border:2px solid #334155;box-shadow:0 4px 12px rgba(15,23,42,0.18);'
+        f'display:flex;flex-direction:column;align-items:center;gap:10px;">'
+        f'{"".join(lamps_html)}'
+        f'</div></div>'
+    )
+
+
+def render_traffic_light_banner() -> None:
+    """Banner principale Step 4 con semaforo grafico Rosso/Giallo/Verde (regola % Rosso di portafoglio)."""
+    comb_u = float(df_user["combined_risk_score"].mean())
+    comb_b = float(df_base["combined_risk_score"].mean())
+
+    order_sem = ["Verde", "Giallo", "Rosso"]
+    pct_u = (df_user["ews_semaphore"].value_counts().reindex(order_sem, fill_value=0) / len(df_user) * 100).to_dict()
+    pct_b = (df_base["ews_semaphore"].value_counts().reindex(order_sem, fill_value=0) / len(df_base) * 100).to_dict()
+    red_u = float(pct_u["Rosso"])
+    red_b = float(pct_b["Rosso"])
+    sem_u = _portfolio_sem_state(red_u)
+    sem_b = _portfolio_sem_state(red_b)
+    ui = SEM_UI[sem_u]
+
+    with st.container(border=True):
+        c_lamp, c_info = st.columns([0.85, 4.15], vertical_alignment="center")
+        with c_lamp:
+            st.html(build_traffic_light_html(sem_u), width="content")
+        with c_info:
+            with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
+                with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+                    st.badge(
+                        f"SEMAFORO {sem_u.upper()}",
+                        icon=ui["icon"],
+                        color=ui["badge_color"],
+                    )
+                    if abs(red_u - red_b) >= 0.05 or abs(comb_u - comb_b) >= 0.0005:
+                        arrow_txt = f"Baseline: {sem_b} ({red_b:.1f}%) → What-if: {sem_u} ({red_u:.1f}%)"
+                    else:
+                        arrow_txt = f"Scenario neutro attivo (quota in Rosso: {red_u:.1f}%)"
+                    st.caption(arrow_txt)
+                info_popover(
+                    "Criterio del semaforo di portafoglio",
+                    f"Ogni singola azienda viene classificata con le soglie invariate della Fase 4 "
+                    f"(Verde < {T_YELLOW:.2f}, Giallo {T_YELLOW:.2f}–{T_RED:.2f}, Rosso ≥ {T_RED:.2f}). "
+                    f"Il semaforo principale evita che la media nasconda le code di rischio e misura la quota di aziende in **Rosso**: "
+                    f"**Verde (< {RED_SHARE_YELLOW:.0f}%)**, **Giallo ({RED_SHARE_YELLOW:.0f}%–{RED_SHARE_RED:.0f}%)**, **Rosso (≥ {RED_SHARE_RED:.0f}%)**.",
+                )
+
+            st.markdown(f"### Semaforo **{sem_u}** — {ui['headline']}")
+            st.caption(
+                f"Quota osservazioni in Rosso: {red_u:.1f}% (score medio: {comb_u:.3f}) · "
+                f"Regola portafoglio: Verde < {RED_SHARE_YELLOW:.0f}%, Giallo {RED_SHARE_YELLOW:.0f}–{RED_SHARE_RED:.0f}%, Rosso ≥ {RED_SHARE_RED:.0f}%"
+            )
+            with st.container(horizontal=True, gap="small"):
+                st.badge(f"Verde: {pct_u['Verde']:.1f}%", color="green", icon=":material/circle:")
+                st.badge(f"Giallo: {pct_u['Giallo']:.1f}%", color="orange", icon=":material/circle:")
+                d_red = red_u - red_b
+                red_lbl = f"Rosso: {red_u:.1f}%"
+                if abs(d_red) >= 0.05:
+                    red_lbl += f" ({d_red:+.1f} pp)"
+                st.badge(red_lbl, color="red", icon=":material/circle:")
+
+
 def make_gauge(title: str, value: float) -> go.Figure:
-    col_bar = SEM_COLORS["Verde"] if value < T_YELLOW else (SEM_COLORS["Giallo"] if value < T_RED else SEM_COLORS["Rosso"])
+    col_bar = SEM_COLORS[_sem_state(value)]
     fig = go.Figure(go.Indicator(
         mode="gauge+number",
         value=value,
@@ -336,13 +480,13 @@ def make_gauge(title: str, value: float) -> go.Figure:
         title={"text": title, "font": {"size": 14}},
         gauge={
             "axis": {"range": [0, 1], "tickwidth": 1, "dtick": 0.25, "tickfont": {"size": 10}},
-            "bar": {"color": col_bar, "thickness": 0.30},
+            "bar": {"color": col_bar, "thickness": 0.32},
             "steps": [
-                {"range": [0, T_YELLOW], "color": "rgba(21, 128, 61, 0.16)"},
-                {"range": [T_YELLOW, T_RED], "color": "rgba(217, 119, 6, 0.18)"},
-                {"range": [T_RED, 1.0], "color": "rgba(220, 38, 38, 0.18)"},
+                {"range": [0, T_YELLOW], "color": "rgba(34, 197, 94, 0.22)"},
+                {"range": [T_YELLOW, T_RED], "color": "rgba(250, 204, 21, 0.26)"},
+                {"range": [T_RED, 1.0], "color": "rgba(239, 68, 68, 0.22)"},
             ],
-            "threshold": {"line": {"color": "#0f172a", "width": 3}, "thickness": 0.8, "value": value},
+            "threshold": {"line": {"color": "#0f172a", "width": 3}, "thickness": 0.85, "value": value},
         },
     ))
     fig.update_layout(height=175, margin=dict(l=22, r=26, t=38, b=4))
@@ -384,15 +528,18 @@ def render_kpi_strip() -> None:
     cf_d = cf_u - cf_b
     endo_m = float(df_user["endo_risk_score"].mean())
     exo_m = float(df_user["exo_risk_score"].mean())
+    exo_b = float(df_base["exo_risk_score"].mean())
+    exo_d = exo_m - exo_b
     comb_m = float(df_user["combined_risk_score"].mean())
     comb_b = float(df_base["combined_risk_score"].mean())
-    sem = "Verde" if comb_m < T_YELLOW else ("Giallo" if comb_m < T_RED else "Rosso")
+    red_pct_u = float((df_user["ews_semaphore"] == "Rosso").mean() * 100)
+    sem = _portfolio_sem_state(red_pct_u)
 
     r1_c1, r1_c2 = st.columns(2)
     r1_c1.metric(
         "Cash flow atteso t+1 (OCF ratio)",
         f"{cf_u:+.4f}",
-        f"{cf_d:+.4f}" if not np.isclose(cf_d, 0.0) else 0,
+        f"{cf_d:+.4f}" if abs(cf_d) >= 5e-5 else 0,
         delta_description="vs baseline",
         help="Media del rapporto Flusso di Cassa Operativo / Passività Correnti previsto nel trimestre successivo (modello Ridge). Più alto è, migliore è la liquidità.",
         border=True,
@@ -401,10 +548,10 @@ def render_kpi_strip() -> None:
     r1_c2.metric(
         f"Risk score combinato — {sem}",
         f"{comb_m:.3f}",
-        f"{comb_m - comb_b:+.3f}" if not np.isclose(comb_m - comb_b, 0.0) else 0,
+        f"{comb_m - comb_b:+.3f}" if abs(comb_m - comb_b) >= 5e-4 else 0,
         delta_color="inverse",
         delta_description="vs baseline",
-        help=f"Indicatore sintetico [0, 1] che unisce rischio endogeno ({int(W_ENDO*100)}%) ed esogeno ({int(W_EXO*100)}%). Verde < {T_YELLOW:.2f}, Giallo [{T_YELLOW:.2f}, {T_RED:.2f}), Rosso ≥ {T_RED:.2f}.",
+        help=f"Media dello score combinato [0, 1] (endogeno {int(W_ENDO*100)}% + esogeno {int(W_EXO*100)}%). L'etichetta riflette il semaforo di portafoglio su % Rosso ({red_pct_u:.1f}%): Verde < {RED_SHARE_YELLOW:.0f}%, Giallo {RED_SHARE_YELLOW:.0f}–{RED_SHARE_RED:.0f}%, Rosso ≥ {RED_SHARE_RED:.0f}%.",
         border=True,
         height="stretch",
     )
@@ -421,9 +568,10 @@ def render_kpi_strip() -> None:
     r2_c2.metric(
         "Alert esogeno (macro e mercato)",
         f"{exo_m:.3f}",
-        f"{(df_user['macro_stress_regime'] == 'Stress Macro').mean()*100:.0f}% trimestri stress",
-        delta_color="off",
-        help="Rischio esterno [0, 1] calcolato sui 22 trimestri storici: tassi BCE, spread BTP-Bund, restrizioni creditizie BLS, inflazione, gas TTF e volatilità VIX.",
+        f"{exo_d:+.3f}" if abs(exo_d) >= 5e-4 else 0,
+        delta_color="inverse",
+        delta_description="vs baseline" if abs(exo_d) >= 5e-4 else exo_scenario,
+        help="Rischio esterno [0, 1] ancorato ai 22 trimestri storici (tassi BCE, spread BTP-Bund, restrizioni BLS, inflazione, gas TTF e VIX) e shiftato in base al contesto macro scelto in Step 2.",
         border=True,
         height="stretch",
     )
@@ -507,9 +655,10 @@ elif cur_step == 1:
     with left.container(border=True, height="stretch"):
         card_header_with_info(
             "2.1 Definizione scenario",
-            "Come funziona il testo libero",
-            "Il modello NLP interpreta il tuo commento in italiano (incluse le negazioni come 'non voglio scenari negativi') "
-            "e modifica solo gli indicatori aziendali interni. Le condizioni macroeconomiche restano invariate.",
+            "Come funzionano i due canali",
+            "Il commento in italiano (incluse le negazioni) modifica solo gli indicatori aziendali interni. "
+            "Il selettore di contesto macro applica uno shock separato alle variabili esterne (tassi, spread, credito BLS, gas e inflazione), "
+            "ricalcolando anche i canali cross-domain e le previsioni di cash flow.",
             icon=":material/chat:",
         )
 
@@ -520,17 +669,29 @@ elif cur_step == 1:
             on_click=reset_to_neutral,
         )
         st.text_area(
-            "Descrivi uno scenario personalizzato (opzionale)",
+            "Descrivi uno scenario aziendale (opzionale)",
             value=st.session_state["user_comment"],
-            height=115,
+            height=100,
             placeholder="Es.: Forte calo degli incassi dai clienti e peggioramento dei flussi di cassa operativi",
             key="w_user_comment",
             on_change=sync_comment,
         )
         if is_neutral_input:
-            st.caption("Nessun testo inserito: è attivo lo **scenario neutro** (confronto baseline vs baseline).")
+            st.caption("Nessun testo inserito: è attivo lo **scenario aziendale neutro**.")
         else:
             st.caption("Per tornare alla condizione neutra, svuota il campo o premi **Baseline neutra**.")
+
+        st.space("small")
+        st.markdown("**Contesto macroeconomico (alert esogeno)**")
+        st.segmented_control(
+            "Contesto macroeconomico",
+            list(EXO_SCENARIOS.keys()),
+            default=exo_scenario,
+            label_visibility="collapsed",
+            key="w_exo_scenario",
+            on_change=sync_exo_scenario,
+        )
+        st.caption(EXO_SCENARIOS[exo_scenario]["description"])
 
     with right.container(border=True, height="stretch"):
         st.subheader("Interpretazione automatica", icon=":material/psychology:")
@@ -557,6 +718,19 @@ elif cur_step == 1:
         )
         if abs(score_val) > 1.0:
             st.warning(f"Shock estremo: le previsioni saranno limitate in `[{CLIP_LO}, {CLIP_HI}]`.", icon=":material/warning:")
+
+        exo_b_m = float(df_base["exo_risk_score"].mean())
+        exo_u_m = float(df_user["exo_risk_score"].mean())
+        d_exo = exo_u_m - exo_b_m
+        d_exo_col = "red" if d_exo >= 5e-4 else ("green" if d_exo <= -5e-4 else "gray")
+        d_spread = float(df_user["Spread_BTP_Bund_bps"].mean() - df_base["Spread_BTP_Bund_bps"].mean())
+        d_gas = float(df_user["TTF_Gas_Mean"].mean() - df_base["TTF_Gas_Mean"].mean())
+        d_bls = float(df_user["BLS_Credit_Tightening"].mean() - df_base["BLS_Credit_Tightening"].mean())
+        st.caption(
+            f"**Macro attivo ({exo_scenario}):** alert esogeno **{exo_u_m:.3f}** "
+            f"(:{d_exo_col}[{fmt_signed(d_exo, 3)}] vs storico) · "
+            f"Spread **{d_spread:+.0f}** bps · Gas **{d_gas:+.1f}** · BLS **{d_bls:+.1f}**"
+        )
 
     render_step_footer(cur_step)
 
@@ -697,6 +871,7 @@ else:
     st.title("Dual early warning", icon=":material/shield:")
     st.caption(f"Semaforo basato su rischio aziendale interno ({int(W_ENDO*100)}%) e rischio macro esterno ({int(W_EXO*100)}%).")
 
+    render_traffic_light_banner()
     render_kpi_strip()
     render_compact_warnings()
 
@@ -712,17 +887,23 @@ else:
     sub4 = st.session_state["sub_step_4"]
 
     if sub4 == "4.1 Cruscotto semafori":
+        st.caption(f"Valori medi dei 3 pilastri (scala individuale invariata: Verde < {T_YELLOW:.2f}, Giallo {T_YELLOW:.2f}–{T_RED:.2f}, Rosso ≥ {T_RED:.2f}).")
         endo_m = float(df_user["endo_risk_score"].mean())
         exo_m = float(df_user["exo_risk_score"].mean())
         comb_m = float(df_user["combined_risk_score"].mean())
 
-        g1, g2, g3 = st.columns(3)
-        with g1.container(border=True):
-            st.plotly_chart(make_gauge("Alert endogeno", endo_m), width="stretch", config=PLOTLY_CFG)
-        with g2.container(border=True):
-            st.plotly_chart(make_gauge("Alert esogeno", exo_m), width="stretch", config=PLOTLY_CFG)
-        with g3.container(border=True):
-            st.plotly_chart(make_gauge("Risk combinato", comb_m), width="stretch", config=PLOTLY_CFG)
+        gauge_specs = [
+            ("Alert endogeno", endo_m, "Indicatore di rischio endogeno"),
+            ("Alert esogeno", exo_m, "Indicatore di rischio esogeno"),
+            ("Risk combinato", comb_m, "Indicatore di rischio combinato"),
+        ]
+        for col, (g_title, g_val, g_alt) in zip(st.columns(3), gauge_specs):
+            g_sem = _sem_state(g_val)
+            g_ui = SEM_UI[g_sem]
+            with col.container(border=True, height="stretch"):
+                st.plotly_chart(make_gauge(g_title, g_val), width="stretch", config=PLOTLY_CFG, alt=g_alt)
+                with st.container(horizontal=True, horizontal_alignment="center"):
+                    st.badge(g_sem, icon=g_ui["icon"], color=g_ui["badge_color"])
 
         order_sem = ["Verde", "Giallo", "Rosso"]
         sb = df_base["ews_semaphore"].value_counts().reindex(order_sem, fill_value=0)
@@ -735,9 +916,18 @@ else:
                 f"**Verde (< {T_YELLOW:.2f}):** basso rischio. **Giallo ([{T_YELLOW:.2f}, {T_RED:.2f})):** area di attenzione. "
                 f"**Rosso (≥ {T_RED:.2f}):** tensione critica di liquidità.",
             )
+            pb_vals = (sb / len(df_base) * 100).round(2)
+            pu_vals = (su / len(df_user) * 100).round(2)
+            if not np.allclose(pb_vals, pu_vals):
+                st.caption(
+                    f"Variazione quota What-if vs Baseline: "
+                    f"Verde **{pu_vals['Verde'] - pb_vals['Verde']:+.1f} pp** · "
+                    f"Giallo **{pu_vals['Giallo'] - pb_vals['Giallo']:+.1f} pp** · "
+                    f"Rosso **{pu_vals['Rosso'] - pb_vals['Rosso']:+.1f} pp**"
+                )
             df_sem_plot = pd.DataFrame({
                 "Semaforo": order_sem * 2,
-                "Quota_%": list((sb / len(df_base) * 100).round(2)) + list((su / len(df_user) * 100).round(2)),
+                "Quota_%": list(pb_vals) + list(pu_vals),
                 "Scenario": ["Baseline"] * 3 + ["What-if"] * 3,
             })
             fig_sem = px.bar(
@@ -752,7 +942,7 @@ else:
                 yaxis_range=[0, max(float(df_sem_plot["Quota_%"].max()) * 1.24, 15)],
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
             )
-            st.plotly_chart(fig_sem, width="stretch", config=PLOTLY_CFG)
+            st.plotly_chart(fig_sem, width="stretch", config=PLOTLY_CFG, alt="Distribuzione percentuale semafori baseline e what-if")
 
         with st.container(border=True):
             card_header_with_info(
@@ -810,6 +1000,8 @@ else:
             f"(22 trimestri · R² = {GKF_R2:.4f} · RMSE = {RMSE_OOF:.4f}). "
             "Explainability: **XGBoost Duale** con exact TreeSHAP. Anomaly detection: **Isolation Forest**. "
             "I 4.000 profili costituiscono uno **stress-test controfattuale** (non una serie storica congiunta). "
+            f"Semaforo di portafoglio basato sulla quota in fascia Rosso (soglie individuali invariate {T_YELLOW:.2f} / {T_RED:.2f}): "
+            f"Verde < {RED_SHARE_YELLOW:.0f}%, Giallo {RED_SHARE_YELLOW:.0f}–{RED_SHARE_RED:.0f}%, Rosso ≥ {RED_SHARE_RED:.0f}%. "
             f"Overlay FinBERT disattivato di default (w_sent = {W_SENT:.2f}, modalità demo lessicale offline)."
         )
 
